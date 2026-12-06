@@ -1,7 +1,5 @@
-import { ArtShowcase } from "@/components/art-showcase"
+import { Landing } from "@/components/site/landing"
 
 export default function Home() {
-  return (
-      <ArtShowcase />
-  )
+  return <Landing />
 }

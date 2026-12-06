@@ -1,11 +1,8 @@
-// app/api/image/[filename]/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import path from "path";
 import { deleteImage, getImageById, updateImage } from "@/lib/store-utils";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { downloadStream, deleteFile as deleteDriveFile, updateFile as updateDriveFile } from "@/lib/drive_actions";
-import sharp from "sharp";
+import { readImage, removeImage, replaceImage } from "@/lib/image-storage";
 
 // @ts-expect-error: the normal type i wuld have assigned to params arg was recognized as type error by nextjs
 export async function GET(_: NextRequest, { params }) {
@@ -16,40 +13,46 @@ export async function GET(_: NextRequest, { params }) {
   }
 
   try {
-    const stream = await downloadStream(image.src);
-    const chunks: Buffer[] = [];
-    for await (const chunk of stream) {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-    }
-    const fileBuffer = Buffer.concat(chunks);
-    return new NextResponse(fileBuffer, {
+    const { body, contentType } = await readImage(image);
+    return new NextResponse(body, {
       headers: {
-        "Content-Type": "image/jpeg",
+        "Content-Type": contentType,
         "Content-Disposition": `inline; fileid="${fileid}"`,
       },
     });
-  } catch {
+  } catch (err) {
+    console.error("Failed to fetch image", fileid, err);
     return NextResponse.json({ error: "Failed to fetch file" }, { status: 500 });
   }
 }
 
 // @ts-expect-error: the normal type I would have assigned to params arg was recognized as type error by nextjs
 export async function DELETE(_: NextRequest, { params }) {
+  const session = await getServerSession(authOptions);
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const { fileid } = await params;
-  const image = await deleteImage(fileid);
+  const image = await getImageById(fileid);
   if (!image) {
     return NextResponse.json({ error: "Image not found" }, { status: 404 });
   }
   try {
-    await deleteDriveFile(image.src);
-    return NextResponse.json({ success: true });
-  } catch {
+    await removeImage(image);
+  } catch (err) {
+    console.error("Failed to delete image file", fileid, err);
     return NextResponse.json({ error: "Failed to delete file" }, { status: 500 });
   }
+  await deleteImage(fileid);
+  return NextResponse.json({ success: true });
 }
 
 // @ts-expect-error: the normal type I would have assigned to params arg was recognized as type error by nextjs
 export async function PUT(request: NextRequest, { params }) {
+  const session = await getServerSession(authOptions);
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const { fileid } = await params;
   const image = await getImageById(fileid);
   if (!image) {
@@ -60,27 +63,13 @@ export async function PUT(request: NextRequest, { params }) {
   if (!file || typeof file === "string") {
     return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
   }
-  const arrayBuffer = await file.arrayBuffer();
-  let buffer = Buffer.from(arrayBuffer as ArrayBufferLike);
-  const ext = path.extname(file.name).toLowerCase();
-  if (ext === ".jpg" || ext === ".jpeg") {
-    buffer = await sharp(buffer).resize({ width: 1200 }).jpeg({ quality: 80 }).toBuffer();
-  } else if (ext === ".png") {
-    buffer = await sharp(buffer).resize({ width: 1200 }).png({ quality: 80 }).toBuffer();
-  } else if (ext === ".webp") {
-    buffer = await sharp(buffer).resize({ width: 1200 }).webp({ quality: 80 }).toBuffer();
-  } else if (ext === ".heic") {
-    buffer = await sharp(buffer).resize({ width: 1200 }).jpeg({ quality: 80 }).toBuffer();
-  } else {
-    buffer = await sharp(buffer).resize({ width: 1200 }).jpeg({ quality: 80 }).toBuffer();
-  }
-  let mimeType = "image/jpeg";
-  if (ext === ".png") mimeType = "image/png";
-  else if (ext === ".webp") mimeType = "image/webp";
+  const buffer = Buffer.from(await file.arrayBuffer());
   try {
-    await updateDriveFile(image.src, buffer, mimeType);
+    const stored = await replaceImage(image, buffer, file.name);
+    await updateImage({ ...image, ...stored });
     return NextResponse.json({ success: true });
-  } catch {
+  } catch (err) {
+    console.error("Failed to update image file", fileid, err);
     return NextResponse.json({ error: "Failed to update file" }, { status: 500 });
   }
 }

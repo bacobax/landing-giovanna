@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import path from "path";
 import { getImages } from "@/lib/store-utils";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { addImage } from "@/lib/store-utils";
 import { v4 as uuidv4 } from "uuid";
-import sharp from "sharp";
-import { uploadBuffer } from "@/lib/drive_actions";
+import { uploadNewImage } from "@/lib/image-storage";
 
 export async function GET(req: NextRequest) {
   const includeAll = req.nextUrl.searchParams.get("all") === "1";
@@ -32,50 +30,18 @@ export async function POST(req: NextRequest) {
     const showReel = formData.get('show_reel') === 'true';
     const reelOnly = formData.get('reel_only') === 'true';
 
-    const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
-
-    // Determine file extension
-    const ext = path.extname(file.name).toLowerCase();
-    let compressedBuffer: Buffer;
-    if (ext === ".jpg" || ext === ".jpeg") {
-      compressedBuffer = await sharp(buffer)
-        .resize({ width: 1200 })
-        .jpeg({ quality: 80 })
-        .toBuffer();
-    } else if (ext === ".png") {
-      compressedBuffer = await sharp(buffer)
-        .resize({ width: 1200 })
-        .png({ quality: 80 })
-        .toBuffer();
-    } else if (ext === ".webp") {
-      compressedBuffer = await sharp(buffer)
-        .resize({ width: 1200 })
-        .webp({ quality: 80 })
-        .toBuffer();
-    } else if (ext === ".heic") {
-      // Convert HEIC to JPEG
-      compressedBuffer = await sharp(buffer)
-        .resize({ width: 1200 })
-        .jpeg({ quality: 80 })
-        .toBuffer();
-    } else {
-      // Default to jpeg
-      compressedBuffer = await sharp(buffer)
-        .resize({ width: 1200 })
-        .jpeg({ quality: 80 })
-        .toBuffer();
+    const buffer = Buffer.from(await file.arrayBuffer());
+    let stored;
+    try {
+      stored = await uploadNewImage(buffer, file.name);
+    } catch (err) {
+      console.error("Image upload failed", err);
+      return NextResponse.json({ error: "Failed to upload image" }, { status: 500 });
     }
-
-    let mimeType = "image/jpeg";
-    if (ext === ".png") mimeType = "image/png";
-    else if (ext === ".webp") mimeType = "image/webp";
-
-    const driveId = await uploadBuffer(compressedBuffer, file.name, mimeType);
 
     await addImage({
       id,
-      src: driveId,
+      ...stored,
       alt,
       title,
       description,
@@ -84,5 +50,5 @@ export async function POST(req: NextRequest) {
       show_reel: showReel,
       reel_only: reelOnly,
     });
-    return NextResponse.json({ success: true, fileId: driveId });
+    return NextResponse.json({ success: true, fileId: id });
 }

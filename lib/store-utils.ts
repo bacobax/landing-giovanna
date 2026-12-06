@@ -3,7 +3,11 @@ import { Document } from "mongodb";
 
 export type ImageRecord = {
   id: string;
+  /** Cloudinary secure_url. */
   src: string;
+  storage?: "cloudinary";
+  public_id?: string;
+  version?: number;
   alt: string;
   title: string;
   description: string;

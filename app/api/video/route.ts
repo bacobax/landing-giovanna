@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import path from "path";
-import fs from "fs";
 import { getVideos, addVideo } from "@/lib/store-utils";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { v4 as uuidv4 } from "uuid";
+import { uploadNewVideo } from "@/lib/video-storage";
 
 export async function GET(req: NextRequest) {
   const includeAll = req.nextUrl.searchParams.get("all") === "1";
@@ -30,15 +29,18 @@ export async function POST(req: NextRequest) {
   const showReel = formData.get("show_reel") === "true";
   const reelOnly = formData.get("reel_only") === "true";
 
-  const bytes = await file.arrayBuffer();
-  const buffer = Buffer.from(bytes);
-  const filename = `${id}${path.extname(file.name)}`;
-  const uploadPath = path.join(process.cwd(), "uploads", filename);
-  await fs.promises.writeFile(uploadPath, buffer);
+  const buffer = Buffer.from(await file.arrayBuffer());
+  let stored;
+  try {
+    stored = await uploadNewVideo(buffer, file.name);
+  } catch (err) {
+    console.error("Failed to upload video", err);
+    return NextResponse.json({ error: "Failed to upload file" }, { status: 500 });
+  }
 
   await addVideo({
     id,
-    src: filename,
+    ...stored,
     alt,
     title,
     description,
@@ -48,5 +50,5 @@ export async function POST(req: NextRequest) {
     reel_only: reelOnly,
   });
 
-  return NextResponse.json({ success: true, fileId: filename });
+  return NextResponse.json({ success: true, fileId: id });
 }

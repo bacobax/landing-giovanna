@@ -1,89 +1,118 @@
-"use client"
-
+import type { Metadata } from "next"
 import Link from "next/link"
+import { ArrowLeft, ArrowUpRight, Facebook, Instagram, Linkedin, ShoppingBag } from "lucide-react"
+import { Logo } from "@/components/site/site-header"
 import { Button } from "@/components/ui/button"
+import { CONTACT_EMAIL_HREF } from "@/components/site/contact"
+import { cn } from "@/lib/utils"
 
-// Social media data with icons
+export const metadata: Metadata = {
+  title: "I miei social – Minimal Atelier by Gio",
+}
+
 const socialLinks = [
   {
     name: "Instagram",
-    url: "https://www.instagram.com/gio_frizzer?igsh=MWtkdmt1YzI4NXFvdQ==",
-    icon: "📸",
-    color: "bg-gradient-to-r from-purple-500 to-pink-500"
+    detail: "@gio_frizzer · Opere e reel",
+    url: "https://www.instagram.com/gio_frizzer",
+    Icon: Instagram,
+    card: "bg-blush",
+    detailColor: "text-ink-soft",
   },
   {
     name: "Facebook",
+    detail: "Giovanna Frigo · Aggiornamenti",
     url: "https://www.facebook.com/giovanna.frigo.7",
-    icon: "📘",
-    color: "bg-gradient-to-r from-blue-600 to-blue-700"
+    Icon: Facebook,
+    card: "bg-wood",
+    detailColor: "text-[#3d352f]",
   },
   {
     name: "LinkedIn",
-    url: "https://www.linkedin.com/in/giovanna-frigo-038405264?utm_source=share&utm_campaign=share_via&utm_content=profile&utm_medium=android_app",
-    icon: "💼",
-    color: "bg-gradient-to-r from-blue-500 to-blue-800"
+    detail: "Profilo professionale",
+    url: "https://www.linkedin.com/in/giovanna-frigo-038405264",
+    Icon: Linkedin,
+    card: "border border-line bg-paper",
+    detailColor: "text-ink-soft",
   },
   {
     name: "Vinted",
+    detail: "Acquista le mie opere",
     url: "https://www.vinted.it/member/54669180-giofrigo",
-    icon: "💰",
-    color: "bg-gradient-to-r from-green-500 to-green-700"
-  }
+    Icon: ShoppingBag,
+    card: "bg-ink text-cream",
+    detailColor: "text-line",
+  },
 ]
 
 export default function SocialPage() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-accent-pink via-white to-primary-tan">
-      <div className="container mx-auto px-4 py-20">
-        <div className="max-w-2xl mx-auto text-center space-y-12">
-          {/* Header */}
-          <div className="space-y-4">
-            <h1 className="text-5xl md:text-6xl font-playfair font-bold text-gray-900">
-              I Miei Social
-            </h1>
-            <p className="text-xl text-gray-700 font-inter">
-              Seguimi sui social media per rimanere aggiornato sui miei lavori
-            </p>
-          </div>
+    <div className="min-h-screen overflow-x-clip">
+      <header className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-8 sm:py-6">
+        <Logo />
+        <Link
+          href="/"
+          aria-label="Torna alla Home"
+          className="flex min-h-11 items-center gap-2 rounded-full border border-line bg-paper px-3 text-sm font-medium hover:bg-cream sm:px-5"
+        >
+          <ArrowLeft className="size-[18px]" aria-hidden />
+          <span className="hidden sm:inline">Torna alla Home</span>
+        </Link>
+      </header>
 
-          {/* Social Links Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {socialLinks.map((social) => (
-              <Link
-                key={social.name}
-                href={social.url}
+      <main className="mx-auto flex max-w-[1080px] flex-col gap-7 px-5 pb-12 pt-8 sm:gap-14 sm:px-8 sm:pb-28 sm:pt-[72px]">
+        <div className="flex flex-wrap items-end justify-between gap-3.5 sm:gap-8">
+          <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-3.5 sm:gap-5">
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-muted sm:text-[13px]">Social</span>
+            <h1 className="font-display text-5xl font-normal leading-[1.02] tracking-[-0.025em] sm:text-[80px] sm:leading-none sm:tracking-[-0.03em]">
+              Restiamo in <em className="text-ink-muted">contatto</em>.
+            </h1>
+          </div>
+          <p className="flex-[0_1_360px] text-base leading-relaxed text-ink-soft sm:text-lg">
+            Seguimi sui social per rimanere aggiornato sui miei lavori, sulle nuove opere e sul dietro le quinte
+            dell’atelier.
+          </p>
+        </div>
+
+        <ul className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] sm:gap-4">
+          {socialLinks.map(({ name, detail, url, Icon, card, detailColor }) => (
+            <li key={name}>
+              <a
+                href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group"
+                className={cn(
+                  "flex h-full items-center gap-4 rounded-3xl p-5 transition-transform hover:-translate-y-0.5 sm:min-h-60 sm:flex-col sm:items-stretch sm:justify-between sm:gap-12 sm:rounded-[32px] sm:p-8",
+                  card
+                )}
               >
-                <div className={`${social.color} p-8 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 group-hover:bg-opacity-90`}>
-                  <div className="flex items-center space-x-4">
-                    <span className="text-4xl">{social.icon}</span>
-                    <div className="text-left">
-                      <h3 className="text-2xl font-playfair font-bold text-white">
-                        {social.name}
-                      </h3>
-                      <p className="text-white/80 font-inter">
-                        Seguimi su {social.name}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
+                <span className="flex items-center sm:justify-between">
+                  <span className="flex size-[52px] flex-none items-center justify-center rounded-full border border-line bg-cream text-ink sm:size-14">
+                    <Icon className="size-6" strokeWidth={1.6} aria-hidden />
+                  </span>
+                  <ArrowUpRight className="hidden size-[22px] sm:block" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-display text-2xl tracking-[-0.01em] sm:text-4xl">{name}</span>
+                  <span className={cn("mt-0.5 block text-sm sm:mt-1.5 sm:text-[15px]", detailColor)}>{detail}</span>
+                </span>
+                <ArrowUpRight className="size-5 flex-none sm:hidden" aria-hidden />
+              </a>
+            </li>
+          ))}
+        </ul>
 
-          {/* Back Button */}
-          <div className="pt-8">
-            <Button
-              asChild
-              className="px-8 py-4 text-lg bg-primary-tan hover:bg-primary-tan/90 text-white rounded-full shadow-lg"
-            >
-              <Link href="/">Torna alla Home</Link>
-            </Button>
-          </div>
+        <div className="flex flex-col items-center gap-3.5 rounded-3xl border border-line bg-paper p-6 text-center sm:flex-row sm:justify-between sm:rounded-[28px] sm:px-8 sm:py-7 sm:text-left">
+          <span className="font-display text-[21px] sm:text-2xl">Preferisci scrivermi direttamente?</span>
+          <Button asChild size="lg" className="w-full sm:w-auto">
+            <a href={CONTACT_EMAIL_HREF}>Scrivimi una email</a>
+          </Button>
         </div>
-      </div>
+      </main>
+
+      <footer className="mx-auto max-w-7xl px-5 pb-8 text-center text-[13px] text-ink-muted sm:px-8 sm:pb-10 sm:text-left sm:text-sm">
+        © {new Date().getFullYear()} Minimal Atelier by Gio. Tutti i diritti riservati.
+      </footer>
     </div>
   )
-} 
+}

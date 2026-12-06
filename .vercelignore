@@ -1,0 +1,14 @@
+# Secrets and local credentials – never upload
+credentials.json
+token.json
+.env*
+
+# Local data and tooling, not needed in the deployment
+uploads
+store
+scripts
+graphify-out
+.claude
+.graphifyignore
+test.js
+CLAUDE.md

@@ -1,30 +1,35 @@
 import type React from "react"
+import type { Metadata } from "next"
+import { Fraunces, Inter } from "next/font/google"
+import { Providers } from "@/components/providers"
 import "./globals.css"
-import { Playfair_Display, Inter } from "next/font/google"
 
-// Configure Playfair Display for elegant headings
-const playfair = Playfair_Display({
+const fraunces = Fraunces({
   subsets: ["latin"],
-  variable: "--font-playfair",
+  variable: "--font-fraunces",
+  style: ["normal", "italic"],
+  axes: ["opsz"],
   display: "swap",
 })
 
-// Configure Inter for minimal and accessible body text
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
   display: "swap",
 })
 
-export const metadata = {
-  title: "Artist Showcase",
-  description: "A showcase of artistic crafts and paintings.",
+export const metadata: Metadata = {
+  title: "Minimal Atelier by Gio",
+  description:
+    "Dipinti unici e opere materiche ispirati al mare, ai fiori e alla poesia dei gesti quotidiani.",
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${playfair.variable} ${inter.variable}`}>
-      <body>{children}</body>
+    <html lang="it" className={`${fraunces.variable} ${inter.variable}`}>
+      <body>
+        <Providers>{children}</Providers>
+      </body>
     </html>
   )
 }

@@ -15,6 +15,7 @@ import {
   type MediaItem,
   type Visibility,
 } from "@/lib/media"
+import { uploadToCloudinary } from "@/lib/upload-client"
 import { MediaEditor, type MediaDraft } from "./media-editor"
 
 type Filter = "all" | Visibility
@@ -78,30 +79,23 @@ export function MediaManager() {
   const selected = panel?.mode === "edit" ? media.find((m) => m.id === panel.id) ?? null : null
   const imageCount = media.filter((m) => kindOf(m) === "image").length
 
-  async function save(draft: MediaDraft) {
+  async function save(draft: MediaDraft, onProgress: (fraction: number) => void) {
     const flags = flagsFor(draft.visibility)
+    const fields = { title: draft.title, description: draft.description, year: draft.year, alt: draft.alt, ...flags }
+    const json = (method: string, url: string, body: object) =>
+      fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(ensureOk)
+
     if (panel?.mode === "new") {
-      const form = new FormData()
-      form.append("file", draft.file!)
-      form.append("title", draft.title)
-      form.append("description", draft.description)
-      form.append("year", draft.year)
-      form.append("alt", draft.alt)
-      form.append("medium", draft.kind)
-      form.append("show_reel", String(flags.show_reel))
-      form.append("reel_only", String(flags.reel_only))
-      await fetch(`/api/${draft.kind}`, { method: "POST", body: form }).then(ensureOk)
+      // The file goes straight to Cloudinary; our API only records it (Vercel caps requests at 4.5 MB).
+      const publicId = await uploadToCloudinary(draft.file!, draft.kind, { onProgress })
+      await json("POST", `/api/${draft.kind}`, { public_id: publicId, ...fields })
     } else if (selected) {
-      const base = `/api/${kindOf(selected)}/${selected.id}`
-      await fetch(base, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: draft.title, description: draft.description, year: draft.year, alt: draft.alt, ...flags }),
-      }).then(ensureOk)
+      const kind = kindOf(selected)
+      const base = `/api/${kind}/${selected.id}`
+      await json("PATCH", base, fields)
       if (draft.file) {
-        const form = new FormData()
-        form.append("file", draft.file)
-        await fetch(base, { method: "PUT", body: form }).then(ensureOk)
+        const publicId = await uploadToCloudinary(draft.file, kind, { replaceId: selected.id, onProgress })
+        await json("PUT", base, { public_id: publicId })
       }
     }
     await afterChange()

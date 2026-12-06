@@ -55,6 +55,8 @@ export function LoginDialog({
           onClose()
           router.push("/admin")
         }
+      } else if (res?.error === "TooManyAttempts") {
+        setError("Troppi tentativi sbagliati. Riprova tra 15 minuti.")
       } else {
         setError("Credenziali non valide. Riprova.")
       }

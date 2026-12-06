@@ -1,0 +1,5 @@
+# Media assets (artwork photos, videos, default Next.js SVGs) - no code structure, costly to extract
+uploads/
+public/
+# Untouched create-next-app boilerplate
+README.md

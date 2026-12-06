@@ -1,33 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
-import { deleteImage, getImageById, updateImage } from "@/lib/store-utils";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { readImage, removeImage, replaceImage } from "@/lib/image-storage";
+import { verifyUploadedAsset } from "@/lib/cloudinary";
+import { removeImage } from "@/lib/image-storage";
+import { deleteImage, getImageById, updateImage } from "@/lib/store-utils";
 
-// @ts-expect-error: the normal type i wuld have assigned to params arg was recognized as type error by nextjs
-export async function GET(_: NextRequest, { params }) {
+type RouteContext = { params: Promise<{ fileid: string }> };
+
+export async function GET(_: NextRequest, { params }: RouteContext) {
   const { fileid } = await params;
   const image = await getImageById(fileid);
   if (!image) {
     return NextResponse.json({ error: "Image not found" }, { status: 404 });
   }
-
-  try {
-    const { body, contentType } = await readImage(image);
-    return new NextResponse(body, {
-      headers: {
-        "Content-Type": contentType,
-        "Content-Disposition": `inline; fileid="${fileid}"`,
-      },
-    });
-  } catch (err) {
-    console.error("Failed to fetch image", fileid, err);
-    return NextResponse.json({ error: "Failed to fetch file" }, { status: 500 });
-  }
+  // Served straight from Cloudinary's CDN: proxying the bytes would hit Vercel's 4.5 MB response cap.
+  // Temporary + no-store, so a replaced image (new version, new URL) is picked up.
+  const res = NextResponse.redirect(image.src, 307);
+  res.headers.set("Cache-Control", "no-store");
+  return res;
 }
 
-// @ts-expect-error: the normal type I would have assigned to params arg was recognized as type error by nextjs
-export async function DELETE(_: NextRequest, { params }) {
+export async function DELETE(_: NextRequest, { params }: RouteContext) {
   const session = await getServerSession(authOptions);
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -47,8 +40,11 @@ export async function DELETE(_: NextRequest, { params }) {
   return NextResponse.json({ success: true });
 }
 
-// @ts-expect-error: the normal type I would have assigned to params arg was recognized as type error by nextjs
-export async function PUT(request: NextRequest, { params }) {
+/**
+ * Points the record at a file the browser already uploaded to Cloudinary
+ * (signed with replaceId, so it overwrote the same public_id). Body (JSON): { public_id }
+ */
+export async function PUT(req: NextRequest, { params }: RouteContext) {
   const session = await getServerSession(authOptions);
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -58,24 +54,24 @@ export async function PUT(request: NextRequest, { params }) {
   if (!image) {
     return NextResponse.json({ error: "Image not found" }, { status: 404 });
   }
-  const formData = await request.formData();
-  const file = formData.get("file");
-  if (!file || typeof file === "string") {
-    return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
-  }
-  const buffer = Buffer.from(await file.arrayBuffer());
+  const body = await req.json().catch(() => ({}));
   try {
-    const stored = await replaceImage(image, buffer, file.name);
-    await updateImage({ ...image, ...stored });
+    const asset = await verifyUploadedAsset(body.public_id, "image", image.public_id);
+    await updateImage({
+      ...image,
+      src: asset.secure_url,
+      storage: "cloudinary",
+      public_id: asset.public_id,
+      version: asset.version,
+    });
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error("Failed to update image file", fileid, err);
-    return NextResponse.json({ error: "Failed to update file" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to update file" }, { status: 400 });
   }
 }
 
-// @ts-expect-error: the normal type I would have assigned to params arg was recognized as type error by nextjs
-export async function PATCH(req: NextRequest, { params }) {
+export async function PATCH(req: NextRequest, { params }: RouteContext) {
   const session = await getServerSession(authOptions);
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -88,10 +84,8 @@ export async function PATCH(req: NextRequest, { params }) {
   const body = await req.json();
   const updated = {
     ...existing,
-    show_reel:
-      typeof body.show_reel === "boolean" ? body.show_reel : existing.show_reel,
-    reel_only:
-      typeof body.reel_only === "boolean" ? body.reel_only : existing.reel_only,
+    show_reel: typeof body.show_reel === "boolean" ? body.show_reel : existing.show_reel,
+    reel_only: typeof body.reel_only === "boolean" ? body.reel_only : existing.reel_only,
     title: typeof body.title === "string" ? body.title : existing.title,
     description: typeof body.description === "string" ? body.description : existing.description,
     year: typeof body.year === "string" ? body.year : existing.year,

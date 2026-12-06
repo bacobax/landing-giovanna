@@ -5,6 +5,7 @@ import { ArrowLeft, RefreshCw, Upload, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Field, Input, Textarea } from "@/components/ui/field"
 import { cn } from "@/lib/utils"
+import { UploadError } from "@/lib/upload-client"
 import { kindOf, mediaUrl, visibilityOf, visibilityOptions, type MediaItem, type MediaKind, type Visibility } from "@/lib/media"
 
 export interface MediaDraft {
@@ -43,7 +44,7 @@ export function MediaEditor({
   cacheBuster: number
   startWithDeleteConfirm?: boolean
   onClose: () => void
-  onSave: (draft: MediaDraft) => Promise<void>
+  onSave: (draft: MediaDraft, onProgress: (fraction: number) => void) => Promise<void>
   onDelete: () => Promise<void>
 }) {
   const isNew = item === null
@@ -52,6 +53,7 @@ export function MediaEditor({
   const [busy, setBusy] = useState<"save" | "delete" | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [progress, setProgress] = useState<number | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
@@ -70,15 +72,18 @@ export function MediaEditor({
   async function run(kind: "save" | "delete", fn: () => Promise<void>) {
     setBusy(kind)
     setError(null)
+    setProgress(null)
     try {
       await fn()
-    } catch {
-      setError(kind === "save" ? "Salvataggio non riuscito. Riprova." : "Eliminazione non riuscita. Riprova.")
+    } catch (err) {
+      const detail = err instanceof UploadError ? ` ${err.message}` : ""
+      setError((kind === "save" ? "Salvataggio non riuscito." : "Eliminazione non riuscita.") + detail + " Riprova.")
       setBusy(null)
+      setProgress(null)
     }
   }
 
-  const accept = draft.kind === "video" ? "video/*" : "image/*"
+  const accept = draft.kind === "video" ? "video/*,.mov" : "image/*,.heic,.heif"
   const previewSrc = previewUrl ?? (item ? mediaUrl(item, cacheBuster) : null)
 
   return (
@@ -100,7 +105,7 @@ export function MediaEditor({
         onSubmit={(e) => {
           e.preventDefault()
           if (isNew && !draft.file) return setError("Scegli un file da caricare.")
-          run("save", () => onSave(draft))
+          run("save", () => onSave(draft, setProgress))
         }}
         className="flex flex-col gap-[18px] p-5 lg:p-7"
       >
@@ -155,7 +160,7 @@ export function MediaEditor({
                 Trascina qui il file o <u>sfoglia</u>
               </span>
             </span>
-            <span className="text-[13px] text-ink-muted">{draft.kind === "video" ? "Video MP4 o MOV" : "Immagine JPG, PNG o WEBP"}</span>
+            <span className="text-[13px] text-ink-muted">{draft.kind === "video" ? "Video MP4 o MOV" : "Immagine JPG, PNG, WEBP o HEIC"}</span>
             <input type="file" accept={accept} className="sr-only" onChange={(e) => set("file", e.target.files?.[0])} />
           </label>
         )}
@@ -226,7 +231,15 @@ export function MediaEditor({
 
         <div className="mt-1 flex flex-col gap-2 lg:flex-row">
           <Button type="submit" size="lg" className="lg:flex-1" disabled={busy !== null}>
-            {busy === "save" ? (isNew ? "Caricamento…" : "Salvataggio…") : isNew ? "Aggiungi al sito" : "Salva modifiche"}
+            {busy === "save"
+              ? progress !== null && progress < 1
+                ? `Caricamento ${Math.round(progress * 100)}%`
+                : isNew
+                  ? "Caricamento…"
+                  : "Salvataggio…"
+              : isNew
+                ? "Aggiungi al sito"
+                : "Salva modifiche"}
           </Button>
           {!isNew && !confirming && (
             <Button type="button" size="lg" variant="danger-outline" onClick={() => setConfirming(true)} disabled={busy !== null}>

@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getVideoById, updateVideo, deleteVideo } from "@/lib/store-utils";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { removeVideo, replaceVideo, videoPlaybackUrl } from "@/lib/video-storage";
+import { verifyUploadedAsset } from "@/lib/cloudinary";
+import { removeVideo, videoPlaybackUrl } from "@/lib/video-storage";
 
 type RouteContext = { params: Promise<{ fileid: string }> };
 
@@ -55,19 +56,22 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
   if (!video) {
     return NextResponse.json({ error: "Video not found" }, { status: 404 });
   }
-  const formData = await request.formData();
-  const file = formData.get("file");
-  if (!file || typeof file === "string") {
-    return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
-  }
-  const buffer = Buffer.from(await file.arrayBuffer());
+  // The browser already uploaded the new file to Cloudinary (signed with replaceId,
+  // overwriting the same public_id). Body (JSON): { public_id }
+  const body = await request.json().catch(() => ({}));
   try {
-    const stored = await replaceVideo(video, buffer, file.name);
-    await updateVideo({ ...video, ...stored });
+    const asset = await verifyUploadedAsset(body.public_id, "video", video.public_id);
+    await updateVideo({
+      ...video,
+      src: asset.secure_url,
+      storage: "cloudinary",
+      public_id: asset.public_id,
+      version: asset.version,
+    });
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error("Failed to update video file", fileid, err);
-    return NextResponse.json({ error: "Failed to update file" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to update file" }, { status: 400 });
   }
 }
 

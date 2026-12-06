@@ -4,7 +4,12 @@
   "2": "auth.ts",
   "3": "store-utils.ts",
   "6": "next",
-  "7": "next",
+  "7": "gallery.tsx",
   "8": "eslint.config.mjs",
+  "9": "dependencies",
+  "11": "scripts",
+  "13": "cloudinary",
+  "14": "@radix-ui/react-slot",
+  "15": "tailwind-merge",
   "16": "CLAUDE.md"
 }

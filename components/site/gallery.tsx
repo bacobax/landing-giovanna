@@ -6,14 +6,14 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import { kindOf, mediaUrl, type MediaItem } from "@/lib/media"
 import { MediaLightbox } from "./media-lightbox"
+import { ReelViewer } from "./reel-viewer"
 
-type Filter = "all" | "paint" | "video" | "reel"
+type Filter = "all" | "paint" | "video"
 
 const filterLabels: Record<Filter, string> = {
   all: "Tutti",
   paint: "Dipinti",
   video: "Video",
-  reel: "Reel",
 }
 
 const tones = ["bg-tan", "bg-blush", "bg-wood"]
@@ -66,16 +66,17 @@ export function Gallery({
 }) {
   const [filter, setFilter] = useState<Filter>("all")
   const [open, setOpen] = useState<number | null>(null)
+  const [openReel, setOpenReel] = useState<number | null>(null)
 
-  const lists = useMemo(() => {
-    const seen = new Set(gallery.map((g) => g.id))
-    return {
-      all: [...gallery, ...reels.filter((r) => !seen.has(r.id))],
-      paint: gallery.filter((g) => kindOf(g) === "image"),
-      video: gallery.filter((g) => kindOf(g) === "video"),
-      reel: reels,
-    } satisfies Record<Filter, MediaItem[]>
-  }, [gallery, reels])
+  const lists = useMemo(
+    () =>
+      ({
+        all: gallery,
+        paint: gallery.filter((g) => kindOf(g) === "image"),
+        video: gallery.filter((g) => kindOf(g) === "video"),
+      }) satisfies Record<Filter, MediaItem[]>,
+    [gallery],
+  )
 
   const items = lists[filter]
 
@@ -105,6 +106,8 @@ export function Gallery({
           </div>
         </div>
 
+        {(loading || reels.length > 0) && <ReelStrip reels={reels} loading={loading} onOpen={setOpenReel} />}
+
         <div className="columns-2 gap-2.5 px-5 sm:columns-[260px] sm:gap-4 sm:px-8">
           {loading &&
             [280, 200, 240, 320, 220, 260].map((h, i) => (
@@ -122,6 +125,80 @@ export function Gallery({
       {open !== null && (
         <MediaLightbox items={items} index={open} onClose={() => setOpen(null)} onIndexChange={setOpen} />
       )}
+      {openReel !== null && <ReelViewer items={reels} startIndex={openReel} onClose={() => setOpenReel(null)} />}
     </section>
+  )
+}
+
+/** Horizontal row of vertical reel cards; a tap opens the full-screen feed at that reel. */
+function ReelStrip({
+  reels,
+  loading,
+  onOpen,
+}: {
+  reels: MediaItem[]
+  loading: boolean
+  onOpen: (i: number) => void
+}) {
+  return (
+    <div className="flex flex-col gap-3 sm:gap-4">
+      <div className="flex items-baseline justify-between px-5 sm:px-8">
+        <h3 className="font-display text-2xl font-normal tracking-[-0.01em] lg:text-3xl">Reel</h3>
+        {!loading && reels.length > 0 && (
+          <button
+            type="button"
+            onClick={() => onOpen(0)}
+            className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-ink-soft hover:text-ink"
+          >
+            <Play className="size-3.5 fill-current" aria-hidden />
+            Guarda tutti
+          </button>
+        )}
+      </div>
+      <div className="no-scrollbar flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-px-5 px-5 sm:gap-4 sm:scroll-px-8 sm:px-8">
+        {loading
+          ? [0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="aspect-[9/16] w-[38vw] max-w-[220px] flex-none rounded-[18px] sm:w-[200px]" />
+            ))
+          : reels.map((item, i) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onOpen(i)}
+                aria-label={`Apri il reel: ${item.title}`}
+                className={cn(
+                  "group relative aspect-[9/16] w-[38vw] max-w-[220px] flex-none snap-start overflow-hidden rounded-[18px] sm:w-[200px] sm:rounded-3xl",
+                  tones[i % tones.length],
+                )}
+              >
+                {kindOf(item) === "video" ? (
+                  <video
+                    src={`${mediaUrl(item)}#t=0.1`}
+                    muted
+                    playsInline
+                    preload="metadata"
+                    aria-hidden
+                    className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                  />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={mediaUrl(item)}
+                    alt=""
+                    loading="lazy"
+                    className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                  />
+                )}
+                <span aria-hidden className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/60 to-transparent" />
+                <span className="absolute left-2.5 top-2.5 flex size-7 items-center justify-center rounded-full bg-black/35 backdrop-blur-sm sm:left-3 sm:top-3">
+                  <Play className="size-3 fill-white text-white" aria-hidden />
+                </span>
+                <span className="absolute inset-x-2.5 bottom-2.5 line-clamp-2 text-left text-xs font-medium text-white sm:inset-x-3 sm:bottom-3 sm:text-sm">
+                  {item.title}
+                </span>
+              </button>
+            ))}
+      </div>
+    </div>
   )
 }
